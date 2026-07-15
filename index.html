@@ -434,72 +434,61 @@
   .sel-tag.da { background: #FBE2E8; color: #C62828; font-weight: 600; }
   .sel-tag.xiao { background: rgba(90,120,240,0.08); color: #5A7AD6; }
 
-  /* Car grid */
-  .car-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 6px;
-  }
-  @media (max-width: 400px) {
-    .car-grid { grid-template-columns: 1fr 1fr; }
-  }
-
-  .car-card {
+  /* Select rows */
+  .select-row {
     display: flex;
     align-items: center;
-    gap: 0;
-    height: 44px;
-    border-radius: var(--radius-sm);
-    background: rgba(255,255,255,0.4);
-    border: 1.5px solid rgba(61,44,74,0.06);
-    overflow: hidden;
-    transition: all 0.2s;
+    gap: 10px;
+    margin-bottom: 8px;
+    min-height: 44px;
   }
-  .car-card.selected {
-    border-color: rgba(240,90,122,0.3);
-    background: rgba(240,90,122,0.06);
+  .select-row:last-child { margin-bottom: 0; }
+  .select-label {
+    width: 32px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+    flex-shrink: 0;
+    text-align: center;
   }
-  .car-card.selected.da {
-    border-color: #E53935;
-    background: #FDE8EC;
-  }
-  .car-card.selected.xiao {
-    border-color: rgba(90,140,240,0.3);
-    background: rgba(90,140,240,0.06);
-  }
-
-  .car-btn {
-    width: 38px;
-    min-width: 38px;
-    height: 100%;
-    border: none;
-    font-size: 16px;
-    font-weight: 400;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    color: var(--text-light);
-    transition: all 0.15s;
-  }
-  .car-btn:active { background: rgba(61,44,74,0.06); transform: scale(0.9); }
-  .car-btn.p-active { color: #C62828; background: #FDE8EC; }
-  .car-btn.m-active { color: #6A8AD6; background: rgba(90,140,240,0.08); }
-
-  .car-info {
+  .select-label.da-label { color: #C62828; }
+  .select-label.xiao-label { color: #5A7AD6; }
+  .styled-select {
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    padding: 10px 32px 10px 14px;
+    border: 1.5px solid rgba(61,44,74,0.1);
+    border-radius: var(--radius-sm);
+    background: rgba(255,255,255,0.5);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 500;
+    -webkit-appearance: none;
+    appearance: none;
     cursor: pointer;
-    height: 100%;
-    min-width: 0;
+    min-height: 44px;
+    transition: all 0.3s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23808080' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
   }
-  .car-info:active { background: rgba(61,44,74,0.03); }
-  .car-name { font-size: 12px; font-weight: 600; line-height: 1.2; }
-  .car-value { font-size: 9px; color: var(--text-light); }
+  .styled-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-glow);
+    background: rgba(255,255,255,0.7);
+  }
+  .styled-select option {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .select-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    min-width: 60px;
+    text-align: right;
+    flex-shrink: 0;
+  }
 
   /* ===== BUTTONS (big pill) ===== */
   .bottom-bar {
@@ -911,13 +900,22 @@ function genId() { return Date.now().toString(36) + Math.random().toString(36).s
 // ============================================================
 function calcCarValue(prefix, car) { return CAR_VALUES[car] * (PREFIX_MAP[prefix]||1); }
 
+function normalizeTierItems(tier) {
+  if (!tier) return [];
+  if (Array.isArray(tier)) return tier;
+  const items = [];
+  if (tier.da) items.push({ prefix:'大', car:tier.da });
+  if (tier.normal) items.push({ prefix:'', car:tier.normal });
+  if (tier.xiao) items.push({ prefix:'小', car:tier.xiao });
+  return items;
+}
+
 function getTierTotal(tiers, key) {
-  return (tiers[key]||[]).reduce((s,i) => s + calcCarValue(i.prefix, i.car), 0);
+  return normalizeTierItems(tiers[key]).reduce((s,i) => s + calcCarValue(i.prefix, i.car), 0);
 }
 
 function getTierDisplay(tiers, key) {
-  const items = (tiers[key]||[]).slice();
-  // Sort: 大 first, then normal, then 小; within same prefix sort by value ascending
+  const items = normalizeTierItems(tiers[key]);
   items.sort((a,b) => {
     const po = PREFIX_ORDER[a.prefix] - PREFIX_ORDER[b.prefix];
     if (po !== 0) return po;
@@ -1142,7 +1140,7 @@ function escHtml(s) {
 // CONFIG
 // ============================================================
 const cfgState = {};
-for (const meta of TIER_META) cfgState[meta.key] = [];
+for (const meta of TIER_META) cfgState[meta.key] = { da:'', normal:'', xiao:'' };
 
 function renderConfigTiers() {
   const container = document.getElementById('configTierContainer');
@@ -1151,19 +1149,15 @@ function renderConfigTiers() {
     const items = cfgState[meta.key] || [];
     const isHundred = meta.key === 't100';
 
-    let carCardsHtml = '';
-    for (const car of CAR_NAMES) {
-      carCardsHtml += `
-        <div class="car-card" id="cfg-card-${meta.key}-${car}">
-          <button class="car-btn" onclick="event.stopPropagation();cfgSetPrefix('${meta.key}','${car}','大')">+</button>
-          <div class="car-info" onclick="event.stopPropagation();cfgToggleCar('${meta.key}','${car}')">
-            <div class="car-name">${car}</div>
-            <div class="car-value">${CAR_VALUES[car].toLocaleString()}</div>
-          </div>
-          <button class="car-btn" onclick="event.stopPropagation();cfgSetPrefix('${meta.key}','${car}','小')">-</button>
-        </div>
-      `;
-    }
+    const sel = cfgState[meta.key];
+
+    const makeOpts = (slot, prefix) => {
+      const multiplier = prefix === '大' ? 10 : prefix === '小' ? 0.1 : 1;
+      return CAR_NAMES.map(c => {
+        const v = Math.round(CAR_VALUES[c] * multiplier);
+        return `<option value="${c}"${c===sel[slot]?' selected':''}>${c}（${v.toLocaleString()}元）</option>`;
+      }).join('');
+    };
 
     return `
       <div class="tier-block glass-sm ${isHundred?'highlight':''}" id="cfg-accordion-${meta.key}">
@@ -1176,11 +1170,34 @@ function renderConfigTiers() {
         </div>
         <div class="tier-body">
           <div class="sel-bar">
-            <span class="hint" id="cfg-hint-${meta.key}">点击下方车辆选择</span>
+            <span class="hint" id="cfg-hint-${meta.key}">从下拉菜单选择车型</span>
             <span id="cfg-selected-${meta.key}"></span>
             <span class="sel-total" id="cfg-total-${meta.key}"></span>
           </div>
-          <div class="car-grid">${carCardsHtml}</div>
+          <div class="select-row">
+            <span class="select-label da-label">大</span>
+            <select class="styled-select" id="cfg-select-${meta.key}-da" onchange="cfgOnSelect('${meta.key}','da',this.value)">
+              <option value="">请选择大系列车型</option>
+              ${makeOpts('da','大')}
+            </select>
+            <span class="select-value" id="cfg-val-${meta.key}-da">${sel.da ? Math.round(CAR_VALUES[sel.da]*10).toLocaleString() : ''}</span>
+          </div>
+          <div class="select-row">
+            <span class="select-label">普通</span>
+            <select class="styled-select" id="cfg-select-${meta.key}-normal" onchange="cfgOnSelect('${meta.key}','normal',this.value)">
+              <option value="">请选择普通系列车型</option>
+              ${makeOpts('normal','')}
+            </select>
+            <span class="select-value" id="cfg-val-${meta.key}-normal">${sel.normal ? CAR_VALUES[sel.normal].toLocaleString() : ''}</span>
+          </div>
+          <div class="select-row">
+            <span class="select-label xiao-label">小</span>
+            <select class="styled-select" id="cfg-select-${meta.key}-xiao" onchange="cfgOnSelect('${meta.key}','xiao',this.value)">
+              <option value="">请选择小系列车型</option>
+              ${makeOpts('xiao','小')}
+            </select>
+            <span class="select-value" id="cfg-val-${meta.key}-xiao">${sel.xiao ? Math.round(CAR_VALUES[sel.xiao]*0.1).toLocaleString() : ''}</span>
+          </div>
         </div>
       </div>
     `;
@@ -1192,79 +1209,44 @@ function cfgToggleAccordion(key) {
   if (el) el.classList.toggle('collapsed');
 }
 
-function cfgToggleCar(tierKey, car) {
+function cfgOnSelect(tierKey, slot, car) {
   const items = cfgState[tierKey];
-  let idx = items.findIndex(i => i.car === car);
-  if (idx < 0) {
-    // Not selected -> 无(原值)
-    const conflict = items.findIndex(i => i.prefix === '');
-    if (conflict >= 0) items.splice(conflict, 1);
-    items.push({ prefix: '', car });
-  } else {
-    const cur = items[idx].prefix;
-    if (cur === '') {
-      // 无 -> 小
-      const conflict = items.findIndex(i => i.prefix === '小' && i.car !== car);
-      if (conflict >= 0) items.splice(conflict, 1);
-      idx = items.findIndex(i => i.car === car);
-      if (idx >= 0) items[idx].prefix = '小';
-    } else if (cur === '小') {
-      // 小 -> 大
-      const conflict = items.findIndex(i => i.prefix === '大' && i.car !== car);
-      if (conflict >= 0) items.splice(conflict, 1);
-      idx = items.findIndex(i => i.car === car);
-      if (idx >= 0) items[idx].prefix = '大';
-    } else {
-      // 大 -> 取消
-      items.splice(idx, 1);
+  // If same car already in another slot, clear that slot
+  for (const s of ['da','normal','xiao']) {
+    if (s !== slot && items[s] === car && car !== '') {
+      items[s] = '';
+      const otherSel = document.getElementById(`cfg-select-${tierKey}-${s}`);
+      if (otherSel) otherSel.value = '';
     }
   }
+  items[slot] = car;
   cfgUpdateUI(tierKey);
 }
 
-function cfgSetPrefix(tierKey, car, prefix) {
-  const items = cfgState[tierKey];
-  const idx = items.findIndex(i => i.car === car);
-  if (idx >= 0) {
-    // Already have this car, update prefix
-    items[idx].prefix = prefix;
-    // Remove any OTHER car that now conflicts on the same prefix
-    const conflictIdx = items.findIndex(i => i.car !== car && i.prefix === prefix);
-    if (conflictIdx >= 0) items.splice(conflictIdx, 1);
-  } else {
-    // Remove any existing car with same prefix (only one per prefix allowed)
-    const existing = items.findIndex(i => i.prefix === prefix);
-    if (existing >= 0) items.splice(existing, 1);
-    items.push({ prefix, car });
-  }
-  cfgUpdateUI(tierKey);
-}
-
-function cfgRemoveCar(tierKey, car) {
-  const items = cfgState[tierKey];
-  const idx = items.findIndex(i => i.car === car);
-  if (idx >= 0) items.splice(idx, 1);
-  cfgUpdateUI(tierKey);
-}
 
 function cfgUpdateUI(tierKey) {
   const items = cfgState[tierKey];
-  const sorted = sortCarsForDisplay(items);
+  const itemList = [];
+  if (items.da) itemList.push({ prefix:'大', car:items.da, slot:'da' });
+  if (items.normal) itemList.push({ prefix:'', car:items.normal, slot:'normal' });
+  if (items.xiao) itemList.push({ prefix:'小', car:items.xiao, slot:'xiao' });
+  const sorted = sortCarsForDisplay(itemList);
+
   const display = sorted.map(i => {
     const pCls = i.prefix === '大' ? 'da' : i.prefix === '小' ? 'xiao' : '';
     const val = calcCarValue(i.prefix, i.car);
-    return `<span class="sel-tag ${pCls}">${i.prefix}${i.car}<span class="v">${formatNum(val)}</span><span class="del" onclick="event.stopPropagation();cfgRemoveCar('${tierKey}','${i.car}')">x</span></span>`;
+    return `<span class="sel-tag ${pCls}">${i.prefix}${i.car}<span class="v">${formatNum(val)}</span><span class="del" onclick="event.stopPropagation();cfgOnSelect('${tierKey}','${i.slot}','')">x</span></span>`;
   }).join('');
-  const total = items.reduce((s,i) => s + calcCarValue(i.prefix,i.car), 0);
+  const total = itemList.reduce((s,i) => s + calcCarValue(i.prefix,i.car), 0);
 
   const status = document.getElementById('cfg-status-'+tierKey);
   if (status) {
-    status.textContent = items.length > 0 ? '已选 '+items.length+' 项' : '未设置';
-    status.classList.toggle('active', items.length > 0);
+    status.textContent = itemList.length > 0 ? '已选 '+itemList.length+' 项' : '未设置';
+    status.classList.toggle('active', itemList.length > 0);
   }
 
   const hint = document.getElementById('cfg-hint-'+tierKey);
-  if (hint) hint.style.display = items.length > 0 ? 'none' : '';
+  if (hint) hint.style.display = itemList.length > 0 ? 'none' : '';
 
   const sel = document.getElementById('cfg-selected-'+tierKey);
   if (sel) sel.innerHTML = display;
@@ -1272,33 +1254,12 @@ function cfgUpdateUI(tierKey) {
   const tot = document.getElementById('cfg-total-'+tierKey);
   if (tot) tot.textContent = total > 0 ? formatNum(total)+'元' : '';
 
-  for (const car of CAR_NAMES) {
-    const card = document.getElementById('cfg-card-'+tierKey+'-'+car);
-    if (!card) continue;
-    const found = items.find(i => i.car === car);
-    let cls = 'car-card';
-    if (found) {
-      cls += ' selected';
-      if (found.prefix === '大') cls += ' da';
-      else if (found.prefix === '小') cls += ' xiao';
-    }
-    card.className = cls;
-    const plus = card.querySelector('.car-btn:first-child');
-    const minus = card.querySelector('.car-btn:last-child');
-    if (plus) plus.className = 'car-btn' + (found && found.prefix === '大' ? ' p-active' : '');
-    if (minus) minus.className = 'car-btn' + (found && found.prefix === '小' ? ' m-active' : '');
-
-    // Update displayed value to reflect actual prefix value
-    const valEl = card.querySelector('.car-value');
+  // Update value displays beside selects
+  const slotMap = { da:'大', normal:'', xiao:'小' };
+  for (const [slot, prefix] of Object.entries(slotMap)) {
+    const valEl = document.getElementById(`cfg-val-${tierKey}-${slot}`);
     if (valEl) {
-      if (found) {
-        const actualValue = calcCarValue(found.prefix, car);
-        if (found.prefix === '大') valEl.textContent = formatNum(actualValue) + ' ↑';
-        else if (found.prefix === '小') valEl.textContent = formatNum(actualValue) + ' ↓';
-        else valEl.textContent = formatNum(actualValue);
-      } else {
-        valEl.textContent = CAR_VALUES[car].toLocaleString();
-      }
+      valEl.textContent = items[slot] ? formatNum(calcCarValue(prefix, items[slot])) : '';
     }
   }
 }
@@ -1310,13 +1271,13 @@ function saveTarget() {
   const name = document.getElementById('inputTargetName').value.trim();
   if (!name) { showToast('请填写目标名称'); document.getElementById('inputTargetName').focus(); return; }
 
-  const hasAny = Object.values(cfgState).some(a => a.length > 0);
+  const hasAny = Object.values(cfgState).some(a => a.da || a.normal || a.xiao);
   if (!hasAny) { showToast('请至少选择一个车辆'); return; }
 
   const target = { id:genId(), name, createdAt:Date.now(), tiers:{} };
   for (const meta of TIER_META) {
-    target.tiers[meta.key] = JSON.parse(JSON.stringify(cfgState[meta.key]));
-    cfgState[meta.key] = [];
+    target.tiers[meta.key] = { da:cfgState[meta.key].da, normal:cfgState[meta.key].normal, xiao:cfgState[meta.key].xiao };
+    cfgState[meta.key] = { da:'', normal:'', xiao:'' };
   }
 
   state.targets.push(target);
